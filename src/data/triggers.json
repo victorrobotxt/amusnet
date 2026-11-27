@@ -1,0 +1,87 @@
+[
+  {
+    "id": "fire",
+    "name": "Blazing Fire",
+    "icon": "🔥",
+    "disasterIcon": "🔥",
+    "disasterName": "WILDFIRE WALL",
+    "bannerText": "🔥 FIRE!",
+    "allowedTiers": [
+      "street",
+      "balcony"
+    ],
+    "accentColor": "#FF5722",
+    "disasterColor": "#EA580C",
+    "missedHeadlineTemplates": [
+      "ONE BUTTERFLY SPARK TURNS DOWNTOWN INTO A FIVE-ALARM WILDFIRE!",
+      "UNFIXED TRASH BIN FLAME ENGULFS ENTIRE MAIN STREET!"
+    ],
+    "disasterHeadlineTemplates": [
+      "MISSED {MISSED} FIRES — CITY FIREFIGHTERS CHASING ONE GOLDEN BUTTERFLY!",
+      "ROARING WILDFIRE WALLS SWEEP BOULEVARD AFTER ARSON BUTTERFLY STRIKES!"
+    ]
+  },
+  {
+    "id": "hydrant",
+    "name": "Burst Hydrant",
+    "icon": "💧",
+    "disasterIcon": "🌊",
+    "disasterName": "FLASH FLOOD",
+    "bannerText": "🌊 FLOOD!",
+    "allowedTiers": [
+      "street"
+    ],
+    "accentColor": "#38BDF8",
+    "disasterColor": "#0284C7",
+    "missedHeadlineTemplates": [
+      "ONE POPPED HYDRANT CAP TURNS DOWNTOWN INTO VENICE!",
+      "GUSHER ON MAIN STREET SWELLS INTO CITY-WIDE FLASH FLOOD!"
+    ],
+    "disasterHeadlineTemplates": [
+      "MISSED {MISSED} GEYSERS — COMMUTERS KAYAKING DOWN MAIN STREET!",
+      "UNFIXED HYDRANT CAP WASHES AWAY RUSH HOUR!"
+    ]
+  },
+  {
+    "id": "brick",
+    "name": "Loose Brick",
+    "icon": "🪨",
+    "disasterIcon": "💥",
+    "disasterName": "EARTHQUAKE",
+    "bannerText": "💥 QUAKE!",
+    "allowedTiers": [
+      "balcony"
+    ],
+    "accentColor": "#F97316",
+    "disasterColor": "#C2410C",
+    "missedHeadlineTemplates": [
+      "ONE NUDGED ROOFTOP BRICK SHAKES ENTIRE CITY TO RUBBLE!",
+      "LOOSE LEDGE BRICK TRIGGERS HISTORIC 9.2 MEGA-QUAKE!"
+    ],
+    "disasterHeadlineTemplates": [
+      "FALLING BRICKS RAIN DOWN AS BUTTERFLY CRACKS THE BOULEVARD!",
+      "SCIENTISTS BAFFLED AS SINGLE GOLDEN BUTTERFLY SPLITS STREET IN HALF!"
+    ]
+  },
+  {
+    "id": "wire",
+    "name": "Lamp Wire",
+    "icon": "⚡",
+    "disasterIcon": "🌩️",
+    "disasterName": "LIGHTNING STORM",
+    "bannerText": "⚡ ZAP!",
+    "allowedTiers": [
+      "balcony"
+    ],
+    "accentColor": "#00E5FF",
+    "disasterColor": "#0284C7",
+    "missedHeadlineTemplates": [
+      "ONE ZAPPED STREETLAMP SUMMONS FULL-CITY LIGHTNING STORM!",
+      "SPARKING LAMP WIRE OVERLOADS ENTIRE METRO POWER GRID!"
+    ],
+    "disasterHeadlineTemplates": [
+      "VERTICAL LIGHTNING BOLTS POUND DOWNTOWN AFTER LAMP ZAP!",
+      "MAYOR BLAMES ONE TINY BUTTERFLY AS THUNDERSTORMS ENGULF CITY!"
+    ]
+  }
+]
