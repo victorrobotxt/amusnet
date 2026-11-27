@@ -9,6 +9,17 @@ export interface InputSnapshot {
   mutePressed: boolean;
 }
 
+export type VirtualButton = 'jump' | 'duck' | 'net';
+
+interface VirtualBinding {
+  el: HTMLElement;
+  action: VirtualButton;
+  pointers: Set<number>;
+  onDown: (e: PointerEvent) => void;
+  onUp: (e: PointerEvent) => void;
+  onTouch: (e: TouchEvent) => void;
+}
+
 interface TouchTrack {
   id: number;
   side: 'left' | 'right';
@@ -34,6 +45,9 @@ export class Input {
 
   private touchJumpHeld = false;
   private touchDownHeld = false;
+  private virtualJumpHeld = false;
+  private virtualDownHeld = false;
+  private virtualBindings: VirtualBinding[] = [];
 
   public isTouchDevice = false;
   public touchHintsSeen = { left: false, right: false };
@@ -63,12 +77,14 @@ export class Input {
       this.keysDown.has('Space') ||
       this.keysDown.has('KeyW') ||
       this.keysDown.has('ArrowUp') ||
-      this.touchJumpHeld;
+      this.touchJumpHeld ||
+      this.virtualJumpHeld;
 
     const downHeld =
       this.keysDown.has('KeyS') ||
       this.keysDown.has('ArrowDown') ||
-      this.touchDownHeld;
+      this.touchDownHeld ||
+      this.virtualDownHeld;
 
     const snapshot: InputSnapshot = {
       jumpPressed: this.jumpPressedFlag,
@@ -124,10 +140,7 @@ export class Input {
 
     if (e.repeat) return;
 
-    const wasJumpHeld =
-      this.keysDown.has('Space') ||
-      this.keysDown.has('KeyW') ||
-      this.keysDown.has('ArrowUp');
+    const wasJumpHeld = this.isKeyJumpHeld();
 
     this.keysDown.add(code);
 
@@ -169,12 +182,108 @@ export class Input {
         this.keysDown.has('Space') ||
         this.keysDown.has('KeyW') ||
         this.keysDown.has('ArrowUp') ||
-        this.touchJumpHeld;
+        this.touchJumpHeld ||
+        this.virtualJumpHeld;
       if (!stillHeld) {
         this.jumpReleasedFlag = true;
       }
     }
   };
+
+  private isKeyJumpHeld(): boolean {
+    return (
+      this.keysDown.has('Space') || this.keysDown.has('KeyW') || this.keysDown.has('ArrowUp')
+    );
+  }
+
+  /**
+   * Wire an on-screen thumb button. Uses pointerdown (no click delay) and tracks every
+   * pointer on the button so multi-touch works: jump + net together, and duck stays held
+   * until the last finger lifts.
+   */
+  public bindVirtualButton(el: HTMLElement, action: VirtualButton): void {
+    const binding: VirtualBinding = {
+      el,
+      action,
+      pointers: new Set<number>(),
+      onDown: (e: PointerEvent) => {
+        e.preventDefault();
+        this.isTouchDevice = true;
+        this.onInteract();
+        try {
+          el.setPointerCapture(e.pointerId);
+        } catch {
+          // Capture is best-effort; release still arrives via pointerup/pointercancel
+        }
+        const wasIdle = binding.pointers.size === 0;
+        binding.pointers.add(e.pointerId);
+        if (wasIdle) {
+          el.classList.add('pressed');
+          this.virtualPress(action);
+        }
+      },
+      onUp: (e: PointerEvent) => {
+        if (!binding.pointers.delete(e.pointerId)) return;
+        if (binding.pointers.size === 0) {
+          el.classList.remove('pressed');
+          this.virtualRelease(action);
+        }
+      },
+      // Block iOS double-tap zoom, callouts and synthetic mouse/click events.
+      // Also a reliable user-gesture hook for unlocking Web Audio on iOS.
+      onTouch: (e: TouchEvent) => {
+        e.preventDefault();
+        this.onInteract();
+      },
+    };
+
+    el.addEventListener('pointerdown', binding.onDown, { passive: false });
+    el.addEventListener('pointerup', binding.onUp);
+    el.addEventListener('pointercancel', binding.onUp);
+    el.addEventListener('lostpointercapture', binding.onUp);
+    el.addEventListener('touchstart', binding.onTouch, { passive: false });
+    el.addEventListener('touchend', binding.onTouch, { passive: false });
+    el.addEventListener('contextmenu', this.preventDefault);
+    this.virtualBindings.push(binding);
+  }
+
+  private preventDefault = (e: Event): void => {
+    e.preventDefault();
+  };
+
+  private virtualPress(action: VirtualButton): void {
+    if (action === 'jump') {
+      if (!this.virtualJumpHeld && !this.touchJumpHeld && !this.isKeyJumpHeld()) {
+        this.jumpPressedFlag = true;
+      }
+      this.virtualJumpHeld = true;
+    } else if (action === 'duck') {
+      this.downPressedFlag = true;
+      this.virtualDownHeld = true;
+    } else {
+      this.dashPressedFlag = true;
+    }
+  }
+
+  private virtualRelease(action: VirtualButton): void {
+    if (action === 'jump') {
+      this.virtualJumpHeld = false;
+      if (!this.touchJumpHeld && !this.isKeyJumpHeld()) {
+        this.jumpReleasedFlag = true;
+      }
+    } else if (action === 'duck') {
+      this.virtualDownHeld = false;
+    }
+  }
+
+  private releaseVirtualButtons(): void {
+    for (const b of this.virtualBindings) {
+      b.pointers.clear();
+      b.el.classList.remove('pressed');
+    }
+    this.virtualJumpHeld = false;
+    this.virtualDownHeld = false;
+  }
 
   private handleMouseDown = (e: MouseEvent): void => {
     if (e.button !== 0) return;
@@ -264,6 +373,7 @@ export class Input {
     this.touches.clear();
     this.touchJumpHeld = false;
     this.touchDownHeld = false;
+    this.releaseVirtualButtons();
   };
 
   public destroy(): void {
@@ -275,5 +385,15 @@ export class Input {
     this.canvas.removeEventListener('touchmove', this.handleTouchMove);
     this.canvas.removeEventListener('touchend', this.handleTouchEnd);
     this.canvas.removeEventListener('touchcancel', this.handleTouchEnd);
+    for (const b of this.virtualBindings) {
+      b.el.removeEventListener('pointerdown', b.onDown);
+      b.el.removeEventListener('pointerup', b.onUp);
+      b.el.removeEventListener('pointercancel', b.onUp);
+      b.el.removeEventListener('lostpointercapture', b.onUp);
+      b.el.removeEventListener('touchstart', b.onTouch);
+      b.el.removeEventListener('touchend', b.onTouch);
+      b.el.removeEventListener('contextmenu', this.preventDefault);
+    }
+    this.virtualBindings = [];
   }
 }

@@ -4,6 +4,15 @@ import { Input } from './engine/Input';
 import { Renderer } from './engine/Renderer';
 import type { HudSnapshot } from './types';
 
+type FullscreenDoc = Document & {
+  webkitFullscreenEnabled?: boolean;
+  webkitFullscreenElement?: Element | null;
+  webkitExitFullscreen?: () => Promise<void> | void;
+};
+type FullscreenEl = HTMLElement & {
+  webkitRequestFullscreen?: () => Promise<void> | void;
+};
+
 function requireEl<T extends HTMLElement>(id: string): T {
   const el = document.getElementById(id);
   if (!el) throw new Error(`Missing required element #${id}`);
@@ -30,9 +39,8 @@ class App {
   private powerUpIconEl = requireEl<HTMLSpanElement>('powerup-icon');
   private powerUpFillEl = requireEl<HTMLDivElement>('powerup-fill');
 
-  private touchHintsEl = requireEl<HTMLDivElement>('touch-hints');
-  private touchHintLeftEl = requireEl<HTMLDivElement>('touch-hint-left');
-  private touchHintRightEl = requireEl<HTMLDivElement>('touch-hint-right');
+  private fullscreenBtnEl = requireEl<HTMLButtonElement>('btn-fullscreen');
+  private touchControlsEl = requireEl<HTMLDivElement>('touch-controls');
 
   private titleOverlayEl = requireEl<HTMLDivElement>('title-overlay');
   private endOverlayEl = requireEl<HTMLDivElement>('end-overlay');
@@ -41,7 +49,10 @@ class App {
   private statLevelEl = requireEl<HTMLDivElement>('stat-level');
   private statFixedEl = requireEl<HTMLDivElement>('stat-fixed');
 
-  private portraitQuery = window.matchMedia('(orientation: portrait) and (pointer: coarse)');
+  private touchControlsEnabled = false;
+  private touchControlsActive = false;
+  private lastHeartsKey = '';
+  private lastMuted: boolean | null = null;
   private rafId = 0;
   private lastTimestamp = 0;
   private lastEndRenderKey = '';
@@ -61,8 +72,14 @@ class App {
     this.renderer = new Renderer();
 
     this.bindUIEvents();
+    this.setupTouchControls();
+    this.setupFullscreen();
+    this.setupAudioUnlock();
+
     this.handleResize();
     window.addEventListener('resize', this.handleResize);
+    window.addEventListener('orientationchange', this.handleOrientationChange);
+    window.visualViewport?.addEventListener('resize', this.handleResize);
 
     // Expose read/test reference for verification
     (window as unknown as Record<string, unknown>).__STB__ = {
@@ -100,33 +117,121 @@ class App {
     });
   }
 
+  /** Thumb buttons only on touch-capable devices (coarse pointer or touch events). */
+  private setupTouchControls(): void {
+    this.input.bindVirtualButton(requireEl<HTMLButtonElement>('tc-jump'), 'jump');
+    this.input.bindVirtualButton(requireEl<HTMLButtonElement>('tc-duck'), 'duck');
+    this.input.bindVirtualButton(requireEl<HTMLButtonElement>('tc-net'), 'net');
+
+    const isTouch =
+      window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+    this.setTouchControlsEnabled(isTouch);
+  }
+
+  private setTouchControlsEnabled(enabled: boolean): void {
+    if (enabled === this.touchControlsEnabled) return;
+    this.touchControlsEnabled = enabled;
+    this.touchControlsEl.classList.toggle('enabled', enabled);
+    this.handleResize();
+  }
+
+  private setupFullscreen(): void {
+    const doc = document as FullscreenDoc;
+    const root = document.documentElement as FullscreenEl;
+    const supported =
+      (doc.fullscreenEnabled && typeof root.requestFullscreen === 'function') ||
+      (doc.webkitFullscreenEnabled === true && typeof root.webkitRequestFullscreen === 'function');
+
+    // e.g. iPhone Safari: no Fullscreen API -> keep the button hidden
+    if (!supported) return;
+    this.fullscreenBtnEl.classList.remove('hidden');
+
+    this.fullscreenBtnEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.audio.unlock();
+      const active = doc.fullscreenElement ?? doc.webkitFullscreenElement;
+      try {
+        if (active) {
+          const exit = doc.exitFullscreen?.bind(doc) ?? doc.webkitExitFullscreen?.bind(doc);
+          void Promise.resolve(exit?.()).catch(() => undefined);
+        } else {
+          const req =
+            root.requestFullscreen?.bind(root) ?? root.webkitRequestFullscreen?.bind(root);
+          void Promise.resolve(req?.()).catch(() => undefined);
+        }
+      } catch {
+        // Fullscreen request rejected (permissions / not allowed) — ignore
+      }
+    });
+
+    const syncIcon = (): void => {
+      const active = !!(doc.fullscreenElement ?? doc.webkitFullscreenElement);
+      this.fullscreenBtnEl.classList.toggle('is-fullscreen', active);
+      this.fullscreenBtnEl.title = active ? 'Exit Fullscreen' : 'Toggle Fullscreen';
+      this.handleResize();
+    };
+    document.addEventListener('fullscreenchange', syncIcon);
+    document.addEventListener('webkitfullscreenchange', syncIcon);
+  }
+
+  /**
+   * Resume Web Audio inside the very first user gesture (and any later one, in case
+   * iOS suspended the context). Capture phase so it runs before handlers that
+   * stop propagation; touchend covers iOS versions that only unlock on touchend.
+   */
+  private setupAudioUnlock(): void {
+    const unlock = (): void => this.audio.unlock();
+    const opts: AddEventListenerOptions = { capture: true, passive: true };
+    for (const type of ['pointerdown', 'touchstart', 'touchend', 'mousedown', 'keydown']) {
+      window.addEventListener(type, unlock, opts);
+    }
+  }
+
+  private handleOrientationChange = (): void => {
+    this.handleResize();
+    // Some mobile browsers report the old size during orientationchange — re-measure
+    window.setTimeout(this.handleResize, 250);
+  };
+
   private handleResize = (): void => {
-    const cssWidth = Math.max(320, window.innerWidth);
-    const cssHeight = Math.max(320, window.innerHeight);
-    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    const vv = window.visualViewport;
+    const cssWidth = Math.max(1, Math.round(vv ? vv.width : window.innerWidth));
+    const cssHeight = Math.max(1, Math.round(vv ? vv.height : window.innerHeight));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-    this.canvas.width = Math.round(cssWidth * dpr);
-    this.canvas.height = Math.round(cssHeight * dpr);
+    // Pin the canvas box to the exact visible viewport so the drawing covers it edge-to-edge
+    this.canvas.style.width = `${cssWidth}px`;
+    this.canvas.style.height = `${cssHeight}px`;
+    const pxW = Math.round(cssWidth * dpr);
+    const pxH = Math.round(cssHeight * dpr);
+    if (this.canvas.width !== pxW) this.canvas.width = pxW;
+    if (this.canvas.height !== pxH) this.canvas.height = pxH;
 
+    // World is at least minWorldWidth wide (horizontal reaction distance) and
+    // baseWorldHeight tall; the longer axis simply shows more world, so the logical
+    // aspect ratio always matches the screen (no letterboxing in any orientation).
     const { minWorldWidth, baseWorldHeight } = this.game.config.physics;
     const scale = Math.min(cssWidth / minWorldWidth, cssHeight / baseWorldHeight);
     const worldWidth = cssWidth / scale;
     const worldHeight = cssHeight / scale;
 
+    // Keep the ground surface above the thumb buttons so they never hide the runner or pits
+    let bottomReserve = 0;
+    if (this.touchControlsEnabled) {
+      const rect = this.touchControlsEl.getBoundingClientRect();
+      if (rect.height > 0) {
+        const controlsTopFromBottom = cssHeight - rect.top + 10;
+        bottomReserve = Math.max(0, controlsTopFromBottom / scale - 114);
+      }
+    }
+
     this.ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
-    this.game.setViewport(worldWidth, worldHeight);
+    this.game.setViewport(worldWidth, worldHeight, bottomReserve);
   };
 
   private loop = (timestamp: number): void => {
     const rawDt = (timestamp - this.lastTimestamp) / 1000;
     this.lastTimestamp = timestamp;
-
-    // Portrait phones show the rotate prompt — pause the game until it's landscape
-    if (this.portraitQuery.matches) {
-      this.input.consume();
-      this.rafId = requestAnimationFrame(this.loop);
-      return;
-    }
 
     const dt = Math.min(Math.max(rawDt, 0), 0.05);
 
@@ -149,6 +254,16 @@ class App {
     this.hudEl.classList.toggle('hidden', !isPlaying);
     this.endOverlayEl.classList.toggle('hidden', !isEnd);
 
+    // A hybrid device may only reveal touch on first tap
+    if (!this.touchControlsEnabled && this.input.isTouchDevice) {
+      this.setTouchControlsEnabled(true);
+    }
+    const showControls = this.touchControlsEnabled && snap.state === 'PLAYING';
+    if (showControls !== this.touchControlsActive) {
+      this.touchControlsActive = showControls;
+      this.touchControlsEl.classList.toggle('active', showControls);
+    }
+
     if (isPlaying) {
       this.syncHud(snap);
     }
@@ -166,12 +281,14 @@ class App {
   }
 
   private syncHud(snap: HudSnapshot): void {
-    // Hearts
-    let heartsHtml = '';
-    for (let i = 0; i < snap.maxHearts; i++) {
-      heartsHtml += `<span class="heart ${i >= snap.hearts ? 'lost' : ''}">❤️</span>`;
-    }
-    if (this.heartsEl.innerHTML !== heartsHtml) {
+    // Hearts (rebuild only when the count changes)
+    const heartsKey = `${snap.hearts}/${snap.maxHearts}`;
+    if (heartsKey !== this.lastHeartsKey) {
+      this.lastHeartsKey = heartsKey;
+      let heartsHtml = '';
+      for (let i = 0; i < snap.maxHearts; i++) {
+        heartsHtml += `<span class="heart ${i >= snap.hearts ? 'lost' : ''}">❤️</span>`;
+      }
       this.heartsEl.innerHTML = heartsHtml;
     }
 
@@ -186,7 +303,10 @@ class App {
     this.chaseFillEl.style.width = `${pct.toFixed(1)}%`;
     this.chaseRunnerDotEl.style.left = `${Math.min(88, pct).toFixed(1)}%`;
 
-    this.muteBtnEl.textContent = snap.muted ? '🔇' : '🔊';
+    if (snap.muted !== this.lastMuted) {
+      this.lastMuted = snap.muted;
+      this.muteBtnEl.textContent = snap.muted ? '🔇' : '🔊';
+    }
 
     // Active power-up pill (SPEED / JUMP)
     if (snap.activePowerUp) {
@@ -198,17 +318,6 @@ class App {
       this.powerUpFillEl.style.background = pu.color;
     } else {
       this.powerUpBarEl.classList.add('hidden');
-    }
-
-    // Mobile touch-zone hints
-    const showHints =
-      snap.isTouchDevice &&
-      snap.state === 'PLAYING' &&
-      (!snap.touchHintsSeen.left || !snap.touchHintsSeen.right);
-    this.touchHintsEl.classList.toggle('hidden', !showHints);
-    if (showHints) {
-      this.touchHintLeftEl.classList.toggle('faded', snap.touchHintsSeen.left);
-      this.touchHintRightEl.classList.toggle('faded', snap.touchHintsSeen.right);
     }
   }
 
@@ -223,6 +332,8 @@ class App {
   public dispose(): void {
     cancelAnimationFrame(this.rafId);
     window.removeEventListener('resize', this.handleResize);
+    window.removeEventListener('orientationchange', this.handleOrientationChange);
+    window.visualViewport?.removeEventListener('resize', this.handleResize);
     this.input.destroy();
     this.audio.dispose();
   }

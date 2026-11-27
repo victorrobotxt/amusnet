@@ -1,5 +1,6 @@
 import palettesData from '../data/palettes.json';
 import type {
+  GroundPit,
   BalconyPlatform,
   DisasterHazard,
   FlyingBird,
@@ -61,6 +62,10 @@ interface CozyBuildingSpec {
 export class Renderer {
   private palettes: ParsedPalette[];
   private midBuildings: CozyBuildingSpec[] = [];
+  private cachedPalette: InterpolatedPalette | null = null;
+  private cachedPaletteLevel = Number.NaN;
+  private visiblePitsScratch: GroundPit[] = [];
+  private static byX = (a: { x: number }, b: { x: number }): number => a.x - b.x;
   private readonly midLoopWidth = 1520;
 
 
@@ -611,9 +616,12 @@ export class Renderer {
     const groundH = h - gy + 40;
 
     // Sort visible pits left-to-right to slice solid road segments cleanly!
-    const visiblePits = game.groundPits
-      .filter((p) => p.x + p.width > -40 && p.x < w + 40)
-      .sort((a, b) => a.x - b.x);
+    const visiblePits = this.visiblePitsScratch;
+    visiblePits.length = 0;
+    for (const p of game.groundPits) {
+      if (p.x + p.width > -40 && p.x < w + 40) visiblePits.push(p);
+    }
+    visiblePits.sort(Renderer.byX);
 
     // Draw dark chasm background inside every pit first
     for (const pit of visiblePits) {
@@ -1697,8 +1705,15 @@ export class Renderer {
         ctx.fill();
       } else {
         const alpha = Math.min(1, h.activeTime / 0.14);
-        ctx.shadowColor = '#00E5FF';
-        ctx.shadowBlur = 20;
+        // Cheap glow: wide translucent strokes instead of shadowBlur (slow on mobile GPUs)
+        this.traceLightningPath(ctx, h.x, 0, game.groundY, h.id);
+        ctx.strokeStyle = `rgba(0, 229, 255, ${alpha * 0.16})`;
+        ctx.lineWidth = 46;
+        ctx.stroke();
+        ctx.strokeStyle = `rgba(0, 229, 255, ${alpha * 0.28})`;
+        ctx.lineWidth = 30;
+        ctx.stroke();
+
         ctx.strokeStyle = `rgba(0, 229, 255, ${alpha})`;
         ctx.lineWidth = 18;
         this.traceLightningPath(ctx, h.x, 0, game.groundY, h.id);
@@ -2791,6 +2806,17 @@ export class Renderer {
   // ==================== COLOR & SHAPE UTILITIES ====================
 
   private getInterpolatedPalette(visualLevel: number): InterpolatedPalette {
+    // visualLevel only moves during level transitions — reuse the last blend otherwise
+    if (this.cachedPalette && this.cachedPaletteLevel === visualLevel) {
+      return this.cachedPalette;
+    }
+    const pal = this.buildInterpolatedPalette(visualLevel);
+    this.cachedPalette = pal;
+    this.cachedPaletteLevel = visualLevel;
+    return pal;
+  }
+
+  private buildInterpolatedPalette(visualLevel: number): InterpolatedPalette {
     const clamped = Math.max(0, Math.min(this.palettes.length - 1, visualLevel));
     const idx = Math.min(this.palettes.length - 2, Math.floor(clamped));
     const t = clamped - idx;

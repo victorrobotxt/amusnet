@@ -174,16 +174,21 @@ export class Game {
     );
   }
 
-  public setViewport(worldWidth: number, worldHeight: number): void {
+  /**
+   * @param bottomReserve extra world units kept clear below the ground surface
+   *   (e.g. for on-screen thumb controls) so they sit on the road, not over the action.
+   */
+  public setViewport(worldWidth: number, worldHeight: number, bottomReserve = 0): void {
     const prevGroundY = this.groundY;
     this.worldWidth = worldWidth;
     this.worldHeight = worldHeight;
 
     const aspect = worldWidth / Math.max(1, worldHeight);
+    const reservedGroundY = worldHeight - 114 - Math.max(0, bottomReserve);
     if (aspect < 0.95) {
-      this.groundY = Math.round(worldHeight * 0.78);
+      this.groundY = Math.round(Math.min(worldHeight * 0.78, reservedGroundY));
     } else {
-      this.groundY = Math.round(worldHeight - 114);
+      this.groundY = Math.round(reservedGroundY);
     }
     this.balconyY = this.groundY - this.config.physics.balconyHeight;
 

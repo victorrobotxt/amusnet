@@ -54,10 +54,17 @@ export class AudioEngine {
       this.masterGain.connect(this.ctx.destination);
 
       this.noiseBuffer = this.createNoiseBuffer(this.ctx, 2.0);
+
+      // iOS Safari only fully unlocks output once a source starts inside a gesture
+      const silent = this.ctx.createBufferSource();
+      silent.buffer = this.ctx.createBuffer(1, 1, 22050);
+      silent.connect(this.ctx.destination);
+      silent.start(0);
     }
 
-    if (this.ctx.state === 'suspended') {
-      void this.ctx.resume();
+    // 'interrupted' is iOS-specific (calls, backgrounding)
+    if (this.ctx.state !== 'running' && this.ctx.state !== 'closed') {
+      void this.ctx.resume().catch(() => undefined);
     }
 
     this.unlocked = true;

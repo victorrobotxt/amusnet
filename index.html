@@ -6,6 +6,10 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
+    <meta name="theme-color" content="#1e1b24" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>STOP THAT BUTTERFLY!</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E🦋%3C/text%3E%3C/svg%3E" />
     <link rel="stylesheet" href="/src/styles.css" />
@@ -49,21 +53,33 @@
             >
               🔊
             </button>
+            <button
+              id="btn-fullscreen"
+              class="mute-btn hidden"
+              type="button"
+              title="Toggle Fullscreen"
+              aria-label="Toggle Fullscreen"
+            >
+              ⛶
+            </button>
           </div>
         </div>
+      </div>
 
-        <!-- Mobile-only subtle touch hints -->
-        <div id="touch-hints" class="touch-hints hidden">
-          <div id="touch-hint-left" class="touch-hint">
-            <span class="touch-icon">⬆️</span>
-            <span>TAP JUMP</span>
-            <span class="touch-sub">SWIPE ↓ DUCK / DROP</span>
-          </div>
-          <div id="touch-hint-right" class="touch-hint">
-            <span class="touch-icon">🥅</span>
-            <span>TAP NET DASH</span>
-            <span class="touch-sub">STOP MISCHIEF</span>
-          </div>
+      <!-- TOUCH THUMB CONTROLS (touch devices only, shown while playing) -->
+      <div id="touch-controls" class="touch-controls" aria-hidden="true">
+        <div class="touch-cluster">
+          <button id="tc-jump" class="touch-btn touch-btn-jump" type="button" tabindex="-1">
+            <span class="touch-btn-glyph">↑</span><span class="touch-btn-label">JUMP</span>
+          </button>
+          <button id="tc-duck" class="touch-btn touch-btn-duck" type="button" tabindex="-1">
+            <span class="touch-btn-glyph">↓</span><span class="touch-btn-label">DUCK</span>
+          </button>
+        </div>
+        <div class="touch-cluster">
+          <button id="tc-net" class="touch-btn touch-btn-net" type="button" tabindex="-1">
+            <span class="touch-btn-glyph">🥅</span><span class="touch-btn-label">NET</span>
+          </button>
         </div>
       </div>
 
@@ -134,12 +150,6 @@
             ↻ PLAY AGAIN
           </button>
         </div>
-      </div>
-
-      <!-- PORTRAIT PHONES: ask to rotate (game pauses underneath) -->
-      <div id="rotate-overlay" class="rotate-overlay" aria-live="polite">
-        <div class="rotate-phone">📱</div>
-        <div class="rotate-text">ROTATE YOUR PHONE</div>
       </div>
     </div>
 
