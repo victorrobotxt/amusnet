@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <title>STOP THAT BUTTERFLY!</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E🦋%3C/text%3E%3C/svg%3E" />
+    <script type="module" crossorigin src="/amusnet/assets/index-CsCk-K_m.js"></script>
+    <link rel="stylesheet" crossorigin href="/amusnet/assets/index-8wUFHgM-.css">
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game-canvas" aria-label="Stop That Butterfly game canvas"></canvas>
+
+      <!-- IN-GAME HUD -->
+      <div id="hud" class="hud hidden">
+        <div class="hud-top">
+          <!-- Top Left: Hearts -->
+          <div class="hud-left">
+            <div id="hud-hearts" class="hearts" aria-label="Hearts"></div>
+          </div>
+
+          <!-- Top Center: Level pill + visual chase bar (no numbers) -->
+          <div class="hud-center">
+            <span id="level-badge" class="level-badge level-1">LEVEL 1</span>
+            <div class="chase-track" aria-label="Distance to the butterfly">
+              <div id="chase-fill" class="chase-fill"></div>
+              <div id="chase-runner-dot" class="chase-icon chase-runner">🏃</div>
+              <div class="chase-icon chase-butterfly">🦋</div>
+            </div>
+          </div>
+
+          <!-- Top Right: Active power-up + Mute -->
+          <div class="hud-right">
+            <div id="powerup-bar" class="powerup-bar hidden">
+              <span id="powerup-icon" class="powerup-icon">⚡</span>
+              <div class="powerup-track">
+                <div id="powerup-fill" class="powerup-fill"></div>
+              </div>
+            </div>
+            <button
+              id="btn-mute"
+              class="mute-btn"
+              type="button"
+              title="Toggle Audio (M)"
+              aria-label="Toggle Audio"
+            >
+              🔊
+            </button>
+          </div>
+        </div>
+
+        <!-- Mobile-only subtle touch hints -->
+        <div id="touch-hints" class="touch-hints hidden">
+          <div id="touch-hint-left" class="touch-hint">
+            <span class="touch-icon">⬆️</span>
+            <span>TAP JUMP</span>
+            <span class="touch-sub">SWIPE ↓ DUCK / DROP</span>
+          </div>
+          <div id="touch-hint-right" class="touch-hint">
+            <span class="touch-icon">🥅</span>
+            <span>TAP NET DASH</span>
+            <span class="touch-sub">STOP MISCHIEF</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- START SCREEN OVERLAY -->
+      <div id="title-overlay" class="overlay">
+        <div class="title-card">
+          <div class="eyebrow">3-LEVEL BUTTERFLY CHASE</div>
+          <h1 class="game-title">STOP THAT<br /><span>BUTTERFLY!</span></h1>
+          <p class="subtitle">
+            The golden butterfly is wrecking the city! Net its mischief, dodge the chaos, and catch it.
+          </p>
+
+          <div class="level-roadmap" aria-label="Three levels">
+            <span class="road-pill road-1">1. Overcast Town</span>
+            <span class="road-arrow">→</span>
+            <span class="road-pill road-2">2. Dusk City</span>
+            <span class="road-arrow">→</span>
+            <span class="road-pill road-3">3. Chaos</span>
+          </div>
+
+          <div class="powerup-legend" aria-label="Power-ups">
+            <div class="legend-item"><span class="legend-badge speed">⚡</span><strong>SPEED</strong></div>
+            <div class="legend-item"><span class="legend-badge jump">👟</span><strong>JUMP</strong></div>
+            <div class="legend-item"><span class="legend-badge net">🥅</span><strong>NET!</strong></div>
+          </div>
+
+          <div class="title-actions">
+            <button id="btn-play" class="btn btn-primary" type="button">
+              ▶ START CHASE
+            </button>
+          </div>
+
+          <div class="controls-strip" aria-label="Controls">
+            <div class="control-chip">
+              <span class="chip-icon">⬆️</span>
+              <span class="chip-text"><strong>SPACE / W</strong> Jump ×2</span>
+            </div>
+            <div class="control-chip">
+              <span class="chip-icon">⬇️</span>
+              <span class="chip-text"><strong>S / ↓</strong> Duck / Drop</span>
+            </div>
+            <div class="control-chip">
+              <span class="chip-icon">🥅</span>
+              <span class="chip-text"><strong>SHIFT / CLICK</strong> Net Swipe</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- END-OF-RUN SCREEN (big & minimal) -->
+      <div id="end-overlay" class="overlay hidden">
+        <div class="end-card">
+          <h2 class="end-title">GAME OVER</h2>
+          <p id="end-line" class="end-line"></p>
+
+          <div class="end-stats">
+            <div class="stat-cell">
+              <div class="stat-label">LEVEL</div>
+              <div id="stat-level" class="stat-value">1</div>
+            </div>
+            <div class="stat-cell">
+              <div class="stat-label">FIXED</div>
+              <div id="stat-fixed" class="stat-value">0</div>
+            </div>
+          </div>
+
+          <button id="btn-play-again" class="btn btn-primary btn-big" type="button">
+            ↻ PLAY AGAIN
+          </button>
+        </div>
+      </div>
+
+      <!-- PORTRAIT PHONES: ask to rotate (game pauses underneath) -->
+      <div id="rotate-overlay" class="rotate-overlay" aria-live="polite">
+        <div class="rotate-phone">📱</div>
+        <div class="rotate-text">ROTATE YOUR PHONE</div>
+      </div>
+    </div>
+
+  </body>
+</html>
